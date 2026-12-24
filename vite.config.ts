@@ -14,5 +14,5 @@ const securityPolicy: Plugin = {
   ],
 };
 
-// Relative paths work both at konkhan.fiksuapp.com and at the /kon-khan/ project address.
+// Relative paths work at any address, including a project sub-path.
 export default defineConfig({ base: "./", plugins: [react(), securityPolicy] });
