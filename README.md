@@ -1,6 +1,6 @@
 # Kon Khan
 
-The Assyrian family card game for desktop and mobile, at https://bigocoinnetwork.github.io/. Free, with no ads and no betting.
+The Assyrian family card game for desktop and mobile, at https://konkhan.fiksuapp.com/. Free, with no ads and no betting.
 
 ## Status (v0.3.0)
 
