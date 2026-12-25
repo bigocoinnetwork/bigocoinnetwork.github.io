@@ -1,20 +1,52 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { arrange, chooseAction, sortHand } from "./bot";
 import { Back, Face } from "./CardView";
 import type { Card } from "./cards";
 import { cardName, describeHint, describeLog } from "./describe";
-import { applyAction, canTouch, RuleError, standings, startNextRound, viewFor, type Action, type GameState } from "./game";
+import { applyAction, canTouch, RuleError, standings, startNextRound, viewFor, type Action, type GameState, type PlayerView } from "./game";
 import { extendMeld, meldPoints, resolveMeld, swapJoker, type Meld } from "./rules";
 
-const ME = "p1";
 const BOT_DELAY = 850;
-type Props = { game: GameState; setGame: (g: GameState) => void; onLeave: () => void; onAgain: () => void };
+const attempt = (change: () => void): string | null => {
+  try { change(); return null; } catch (e) { if (e instanceof RuleError) return e.message; throw e; }
+};
 
-export function Table({ game, setGame, onLeave, onAgain }: Props) {
-  const view = useMemo(() => viewFor(game, ME), [game]);
+/** A game in this browser, against computer players. */
+export function LocalTable({ game, setGame, onLeave, onAgain }: { game: GameState; setGame: (g: GameState) => void; onLeave: () => void; onAgain: () => void }) {
+  const me = "p1";
+  const view = useMemo(() => viewFor(game, me), [game]);
+  useEffect(() => {
+    const id = game.players[game.current]!.id;
+    if (id === me || game.phase === "roundEnd" || game.phase === "matchEnd") return;
+    const timer = setTimeout(() => setGame(applyAction(game, id, chooseAction(viewFor(game, id)))), BOT_DELAY);
+    return () => clearTimeout(timer);
+  }, [game, setGame]);
+  return <Table view={view} onLeave={onLeave} onAgain={onAgain}
+    send={async (action) => attempt(() => setGame(applyAction(game, me, action)))}
+    onNext={() => setGame(startNextRound(game))} />;
+}
+
+type Props = {
+  view: PlayerView;
+  /** Makes a move. Resolves to the reason if it was refused. */
+  send: (action: Action) => Promise<string | null>;
+  onNext: () => void; onLeave: () => void; onAgain: () => void;
+  /** The table is still catching up, so no move can be made yet. */
+  busy?: boolean;
+  /** Shown above the hand, such as a lost connection. */
+  notice?: ReactNode;
+};
+
+export function Table({ view, send, onNext, onLeave, onAgain, busy = false, notice }: Props) {
   const { rules, hand, turn } = view;
-  const me = view.players[0]!;
-  const myTurn = view.players[view.current]!.id === ME && (view.phase === "draw" || view.phase === "play");
+  const ME = view.me;
+  const seat = view.players.findIndex((p) => p.id === ME);
+  const me = view.players[seat]!;
+  // Play passes left, so the others are listed from the next player on.
+  const others = [...view.players.slice(seat + 1), ...view.players.slice(0, seat)];
+  const [sending, setSending] = useState(false);
+  const theirs = view.current !== seat;
+  const myTurn = !theirs && !busy && !sending && (view.phase === "draw" || view.phase === "play");
   const over = view.phase === "roundEnd" || view.phase === "matchEnd";
   const top = view.discard.at(-1);
 
@@ -28,14 +60,7 @@ export function Table({ game, setGame, onLeave, onAgain }: Props) {
   const press = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
 
-  useEffect(() => {
-    if (over || myTurn) return;
-    const timer = setTimeout(() => {
-      const id = game.players[game.current]!.id;
-      setGame(applyAction(game, id, chooseAction(viewFor(game, id))));
-    }, BOT_DELAY);
-    return () => clearTimeout(timer);
-  }, [game, myTurn, over, setGame]);
+  useEffect(() => { setOrder([]); setSelected([]); setGroups([]); setMessage(null); setHinted(null); setShowScores(false); }, [view.round]);
 
   // Keep the player's own arrangement; new cards join at the end.
   const byId = new Map(hand.map((c) => [c.id, c]));
@@ -59,16 +84,14 @@ export function Table({ game, setGame, onLeave, onAgain }: Props) {
     return canTouch(view, me, meld) && extendMeld(meld, card, rules) ? { type: "layoff", cardId: card.id, meldId: meld.id } : null;
   };
 
-  const act = (action: Action) => {
-    try {
-      const next = applyAction(game, ME, action);
-      setOrder(arranged); setSelected([]); setMessage(null); setHinted(null);
-      if (action.type === "meld" || action.type === "discard" || action.type === "returnDiscard") setGroups([]);
-      setGame(next);
-    } catch (e) {
-      if (!(e instanceof RuleError)) throw e;
-      setMessage({ text: e.message, bad: true });
-    }
+  const act = async (action: Action) => {
+    if (sending) return;
+    setSending(true);
+    const refused = await send(action);
+    setSending(false);
+    if (refused) { setMessage({ text: refused, bad: true }); return; }
+    setOrder(arranged); setSelected([]); setMessage(null); setHinted(null);
+    if (action.type === "meld" || action.type === "discard" || action.type === "returnDiscard") setGroups([]);
   };
   const playOn = (meld: Meld, card: Card | null) => {
     if (!card) { setMessage({ text: "Select one card from your hand, then tap the meld." }); return; }
@@ -127,7 +150,7 @@ export function Table({ game, setGame, onLeave, onAgain }: Props) {
 
   const last = view.log.at(-1);
   const lastText = last ? describeLog(last, view.players.find((p) => p.id === last.playerId)!.name, last.playerId === ME) : "";
-  const prompt = over ? "" : !myTurn ? `${view.players[view.current]!.name} is playing.`
+  const prompt = over ? "" : theirs ? `${view.players[view.current]!.name} is playing.`
     : canDraw ? (turn.discardRefused ? "Draw from the stock." : "Your turn. Draw a card.")
     : turn.mustUseId ? `Open with ${cardName(byId.get(turn.mustUseId)!)} now, or return it.`
     : me.opened ? "Lay down cards, or discard to finish."
@@ -140,7 +163,7 @@ export function Table({ game, setGame, onLeave, onAgain }: Props) {
       <button onClick={() => setShowScores(true)}>Scores</button>
     </header>
 
-    <ul className="seats">{view.players.slice(1).map((p) =>
+    <ul className="seats">{others.map((p) =>
       <li key={p.id} className={view.players[view.current]!.id === p.id && !over ? "active" : ""}>
         <span className="mini"><Back /></span>
         <span className="who"><strong>{p.name}</strong><small>{p.count} {p.count === 1 ? "card" : "cards"}{view.teams && p.team === me.team ? ", partner" : ""}</small></span>
@@ -169,6 +192,7 @@ export function Table({ game, setGame, onLeave, onAgain }: Props) {
     </section>
 
     <section className={`mine ${myTurn ? "active" : ""}`} aria-label="Your hand">
+      {notice}
       <div className="status" aria-live="polite">
         <p className={message?.bad ? "bad" : ""}>{message?.text ?? prompt}</p>
         {!message && lastText && <small>{lastText}</small>}
@@ -196,12 +220,11 @@ export function Table({ game, setGame, onLeave, onAgain }: Props) {
     </section>
 
     {drag && byId.has(drag.id) && <span className="ghost" style={{ left: drag.x, top: drag.y }}><Face card={byId.get(drag.id)!} /></span>}
-    {(over || showScores) && <Scores game={game} over={over} onClose={() => setShowScores(false)} onAgain={onAgain} onLeave={onLeave}
-      onNext={() => { setOrder([]); setSelected([]); setGroups([]); setMessage(null); setShowScores(false); setGame(startNextRound(game)); }} />}
+    {((over && !busy) || showScores) && <Scores view={view} over={over} onClose={() => setShowScores(false)} onAgain={onAgain} onLeave={onLeave} onNext={onNext} />}
   </div>;
 }
 
-function Scores({ game, over, onNext, onClose, onAgain, onLeave }: { game: GameState; over: boolean; onNext: () => void; onClose: () => void; onAgain: () => void; onLeave: () => void }) {
+function Scores({ view: game, over, onNext, onClose, onAgain, onLeave }: { view: PlayerView; over: boolean; onNext: () => void; onClose: () => void; onAgain: () => void; onLeave: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { box.current?.showModal(); }, []);
   const result = game.results.at(-1);
@@ -209,8 +232,8 @@ function Scores({ game, over, onNext, onClose, onAgain, onLeave }: { game: GameS
   const best = sides.filter((s) => s.total === sides[0]!.total);
   const ended = game.phase === "matchEnd";
   const winner = game.players.find((p) => p.id === result?.winnerId);
-  const title = ended ? (best.length > 1 ? "The match is a draw" : best[0]!.ids.includes(ME) ? "You win the match" : `${best[0]!.names.join(" and ")} ${best[0]!.names.length > 1 ? "win" : "wins"} the match`)
-    : over ? (winner ? `${winner.id === ME ? "You" : winner.name} went out` : "No winner this round") : "Scores";
+  const title = ended ? (best.length > 1 ? "The match is a draw" : best[0]!.ids.includes(game.me) ? "You win the match" : `${best[0]!.names.join(" and ")} ${best[0]!.names.length > 1 ? "win" : "wins"} the match`)
+    : over ? (winner ? `${winner.id === game.me ? "You" : winner.name} went out` : "No winner this round") : "Scores";
   return <dialog ref={box} onCancel={(e) => { if (over) e.preventDefault(); else onClose(); }}>
     <h2>{title}</h2>
     <div className="scroll"><table>

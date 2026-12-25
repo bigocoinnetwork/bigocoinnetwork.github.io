@@ -113,3 +113,18 @@ dialog::backdrop{background:#04080fd9}dialog h2{font-size:28px;margin-bottom:16p
 }
 @media(max-height:760px) and (min-width:701px){.hand{--cw:52px}.pile{--cw:54px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Online tables */
+.bad{color:#ffb4a6;margin:0}
+.code{font-size:24px;letter-spacing:.2em;text-transform:uppercase}
+.other{display:grid;gap:12px;justify-items:start;border-top:1px solid var(--line);padding-top:24px;width:100%}
+.ticket{display:grid;justify-items:center;gap:6px;width:100%;padding:24px;border:1px solid var(--gold);border-radius:14px;background:#10264a;text-align:center}
+.ticket span{color:var(--soft)}.ticket strong{font:400 clamp(38px,11vw,56px)/1.1 Marcellus,serif;letter-spacing:.14em;margin-right:-.14em}
+.ticket small{color:var(--soft);font-size:14px;overflow-wrap:anywhere;user-select:all}.ticket button{margin-top:10px}
+.places{width:100%;display:grid;gap:12px;justify-items:start}.places h2{font-size:22px}
+.places ul{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:8px}
+.places li{display:flex;align-items:center;gap:10px;min-height:56px;padding:5px 6px 5px 16px;border:1px solid var(--line);border-radius:10px}
+.places li small{color:var(--soft);font-size:14px;flex:1}.places li button{margin-left:auto}
+.places .free{border-style:dashed;color:var(--soft)}.places .free strong{font-weight:400}
+.lobby .actions{margin:0}
+.notice{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;margin:0 0 6px;font-size:14px;color:var(--soft);text-align:center}.notice.bad{color:#ffb4a6}

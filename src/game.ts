@@ -20,11 +20,13 @@ export type LogEntry = {
   type: "stock" | "take" | "return" | "open" | "meld" | "layoff" | "swap" | "burn" | "discard" | "win" | "blocked";
   card?: Card; points?: number;
 };
+/** A number replays exactly. "secure" cannot be guessed from a dealt hand, so shared tables must use it. */
+export type Seed = number | "secure";
 export type GameState = {
   players: Player[]; teams: boolean; rules: Ruleset; rounds: number; round: number;
   starter: number; current: number; phase: "draw" | "play" | "roundEnd" | "matchEnd";
   stock: Card[]; discard: Card[]; melds: Meld[]; turn: Turn;
-  results: RoundResult[]; log: LogEntry[]; seed: number; nextMeldId: number;
+  results: RoundResult[]; log: LogEntry[]; seed: Seed; nextMeldId: number;
 };
 export type Action =
   | { type: "drawStock" }
@@ -39,7 +41,7 @@ export type Action =
 export class RuleError extends Error {}
 function fail(message: string): never { throw new RuleError(message); }
 
-export type GameOptions = { names: string[]; rules?: Ruleset; teams?: boolean; rounds?: number; seed: number };
+export type GameOptions = { names: string[]; rules?: Ruleset; teams?: boolean; rounds?: number; seed: Seed };
 
 export function createGame({ names, rules = CLASSIC, teams = false, rounds = 6, seed }: GameOptions): GameState {
   if (names.length < 2 || names.length > 4) fail("Kon Khan supports 2–4 players.");
@@ -61,6 +63,7 @@ function deal(state: GameState): GameState {
 
 /** A fresh generator per shuffle, advancing the stored seed. */
 function nextRandom(state: GameState): () => number {
+  if (state.seed === "secure") return () => crypto.getRandomValues(new Uint32Array(1))[0]! / 4294967296;
   const random = seededRandom(state.seed);
   state.seed = Math.floor(random() * 4294967296);
   return random;
@@ -219,7 +222,7 @@ function finishRound(s: GameState, winnerId?: string): GameState {
 }
 
 /** Sides ordered best first: the lowest total wins. */
-export function standings(state: Pick<GameState, "players">): { team: number; names: string[]; ids: string[]; total: number }[] {
+export function standings(state: { players: Pick<Player, "id" | "name" | "team" | "total">[] }): { team: number; names: string[]; ids: string[]; total: number }[] {
   const sides = new Map<number, { team: number; names: string[]; ids: string[]; total: number }>();
   for (const p of state.players) {
     const side = sides.get(p.team) ?? { team: p.team, names: [], ids: [], total: 0 };

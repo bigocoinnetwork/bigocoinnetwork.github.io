@@ -1,6 +1,6 @@
 {
   "name": "kon-khan",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Community-first digital Kon Khan card game",
   "scripts": {
@@ -8,6 +8,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
+    "build:server": "esbuild server/supabase.ts --bundle --format=esm --target=es2022 --outfile=supabase/konkhan.js",
+    "dev:server": "esbuild server/dev.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/dev-server.mjs --log-level=error && node node_modules/.cache/dev-server.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -21,10 +23,13 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
   },
   "type": "module",
   "engines": {
