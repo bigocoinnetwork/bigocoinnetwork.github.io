@@ -4,9 +4,7 @@ The Assyrian family card game for desktop and mobile, at https://konkhan.fiksuap
 
 ## Status (v0.4.0)
 
-Working: the complete rules engine, matches of 1–8 rounds against computer players, 2–4 players, 2 against 2, configurable family rules, hints, tap and drag controls, scoring, and a saved game in the browser.
-
-Built and tested locally, hidden until its server is set in `src/online/address.ts`: online family tables, joined by link or code, for 2–4 people with computer players in the empty seats.
+Working: online family tables, joined by link or code, for 2–4 people with computer players in the empty seats; the complete rules engine, matches of 1–8 rounds against computer players, 2–4 players, 2 against 2, configurable family rules, hints, tap and drag controls, scoring, and a saved game in the browser.
 
 Not built: accounts, matchmaking with strangers, chat, leaderboards, Assyrian translation, offline play.
 

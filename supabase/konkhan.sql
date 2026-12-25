@@ -8,6 +8,7 @@ create table public.konkhan_tables (
 create index konkhan_tables_updated_at on public.konkhan_tables (updated_at);
 alter table public.konkhan_tables enable row level security;
 revoke all on public.konkhan_tables from anon, authenticated;
+grant select, insert, update, delete on public.konkhan_tables to service_role;
 
 create function public.konkhan_load(p_code text) returns jsonb
 language sql stable set search_path = '' as

@@ -18,8 +18,9 @@ export function saveSession(session: Session | null) {
 
 export async function ask(request: Request): Promise<Response> {
   try {
+    // Running beside the database makes a move about four times faster for players far from it.
     // Plain text needs no permission check first, which would double the requests.
-    const res = await fetch(`${URL_BASE}/functions/v1/konkhan`, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(request), signal: AbortSignal.timeout(12_000) });
+    const res = await fetch(`${URL_BASE}/functions/v1/konkhan?forceFunctionRegion=eu-central-1`, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(request), signal: AbortSignal.timeout(12_000) });
     const body = (await res.json()) as Response;
     return res.ok || body.error ? body : { error: "The table server had a problem. Try again." };
   } catch {
